@@ -1,33 +1,65 @@
+"""Kha'Zix Bot: confere se um Riot ID já está em uso."""
+
+import logging
+import os
+
+import aiohttp
 import discord
-from Khazix import Khazix
+from discord import app_commands
+from dotenv import load_dotenv
 
-intents = discord.Intents.default()
-intents.message_content = True
+import riot
 
-client = discord.Client(intents=intents)
 
-@client.event
-async def on_ready():
-    print(f'Logged in as {client.user.name}')
+def montar_embed(nome: str, tag: str, resultado: riot.Resultado) -> discord.Embed:
+    if resultado is riot.Resultado.EM_USO:
+        titulo, texto, cor = "Em uso", "Já existe uma conta com esse Riot ID.", 0xC0392B
+    else:
+        titulo, cor = "Parece livre", 0x6C3FC5
+        texto = "Nenhuma conta usa esse Riot ID agora. A Riot ainda pode recusar nomes reservados."
+    embed = discord.Embed(title=titulo, description=texto, color=cor)
+    embed.add_field(name="Riot ID", value=discord.utils.escape_markdown(f"{nome}#{tag}"))
+    return embed
 
-@client.event
-async def on_message(message):
 
-    if message.author == client.user:
-        return
+class KhazixBot(discord.Client):
+    def __init__(self, chave: str):
+        super().__init__(intents=discord.Intents.default())
+        self.tree = app_commands.CommandTree(self)
 
-    if message.content.startswith('!check'):
+        @self.tree.command(name="check", description="Confere se um Riot ID está em uso")
+        @app_commands.describe(riot_id="Nome e tag, como Fulano#BR1")
+        async def check(interacao: discord.Interaction, riot_id: str):
+            try:
+                nome, tag = riot.separar(riot_id)
+            except ValueError as erro:
+                await interacao.response.send_message(str(erro), ephemeral=True)
+                return
+            await interacao.response.defer()
+            try:
+                resultado = await riot.consultar(self.sessao, chave, nome, tag)
+                await interacao.followup.send(embed=montar_embed(nome, tag, resultado))
+            except riot.RiotErro as erro:
+                logging.warning("Consulta falhou: %s", erro)
+                await interacao.followup.send(f"Não consegui consultar: {erro}.")
 
-        if len(message.content[7:]) < 3 or len(message.content[7:]) > 16:
-            return await message.reply("O nome de invocador tem que ser maior que 3 e menor 16 digitos.")
+    async def setup_hook(self):
+        self.sessao = aiohttp.ClientSession()
+        await self.tree.sync()
 
-        nickname = Khazix(message.content[7:])
-        text = await nickname.search()  
+    async def close(self):
+        if hasattr(self, "sessao"):
+            await self.sessao.close()
+        await super().close()
 
-        embed = discord.Embed(title="Resultado da Verificação", description=text, color=0x0099ff)
-        embed.set_footer(text="discord.gg/voidstore")
-        embed.set_thumbnail(url="https://imgs.search.brave.com/sCPiJ5ZUQJUhixS-by0gvcIE69ydLjs-SxPr2LJDnTk/rs:fit:512:512:1/g:ce/aHR0cHM6Ly9pbWFn/ZXMuY29udGVudHN0/YWNrLmlvL3YzL2Fz/c2V0cy9ibHQ3MzFh/Y2I0MmJiM2QxNjU5/L2JsdDZmMTg2ZGMz/Y2NhNzVmNTAvNjA0/YWVmZWJhOGM2NTg1/Y2RhMjRkZDY2LzMx/MzVfTWFnZV9UM19W/b2lkU3RhZmYucG5n")
-        embed.set_image(url="https://imgs.search.brave.com/sltuyQG6tiNqMb2vCOavsYEfMWbY5q4rIAlfg3Kefzc/rs:fit:1200:600:1/g:ce/aHR0cHM6Ly9lc3Bv/cnRzLmFzLmNvbS8y/MDE4LzA5LzEzL3Nr/aW5zL2toYXppeC1j/aGFtcGlvbnNoaXAt/NzcweDQ1NDFfMTE3/MjI5Mjc2NV8xMDM1/OTNfMTQ0MHg2MDAu/anBn") # Substitua pela URL da sua imagem grande
-        await message.reply(embed=embed)
 
-client.run("")
+def main():
+    load_dotenv()
+    token, chave = os.getenv("DISCORD_TOKEN"), os.getenv("RIOT_API_KEY")
+    if not token or not chave:
+        raise SystemExit("Preencha DISCORD_TOKEN e RIOT_API_KEY no arquivo .env.")
+    KhazixBot(chave).run(token, root_logger=True)
+
+
+if __name__ == "__main__":
+    main()

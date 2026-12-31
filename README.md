@@ -1,28 +1,44 @@
 # Kha'Zix Bot
-O Kha'Zix Bot é um bot de verificação de nick para o jogo League of Legends. Ele utiliza técnicas de web scraping para checar a disponibilidade de um nick no site https://lols.gg/. Com este bot, você pode verificar se um determinado nick está disponível, ou até mesmo descobrir em quantos dias ele ficará disponível.
 
-# Comandos
-Para usar o bot, você deve digitar o seguinte comando no seu servidor do Discord:
+[![Testes](https://github.com/Yashirof/khazix/actions/workflows/testes.yml/badge.svg)](https://github.com/Yashirof/khazix/actions/workflows/testes.yml)
 
-!check nickname
+Bot de Discord que confere se um Riot ID já está em uso, pela API oficial da Riot Games.
 
-Substitua nickname pelo nome do nick que você deseja verificar. O bot irá então fazer uma consulta ao site https://lols.gg/ e retornará uma resposta com a disponibilidade do nick e, se aplicável, a previsão de quando o nick estará disponível.
+```
+/check riot_id:Fulano#BR1
+```
 
-Requisitos
-Antes de executar o bot, certifique-se de ter as seguintes dependências instaladas:
+## Como rodar
 
-Python 3.x
-discord.py
-BeautifulSoup
-requests
+Precisa do Python 3.11 ou mais novo.
 
-# configuração 
+```bash
+git clone https://github.com/Yashirof/khazix khazix
+cd khazix
+python3 -m venv .venv
+source .venv/bin/activate   # no Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env        # preencha o arquivo .env
+python main.py
+```
 
-No arquivo config.py, adicione o token do seu bot do Discord:
+A chave da Riot sai em [developer.riotgames.com](https://developer.riotgames.com). A de desenvolvimento vence em 24 horas; para deixar o bot no ar, peça uma chave de produto.
 
-TOKEN = 'seu_token_aqui'
+Ao convidar o bot, marque os escopos `bot` e `applications.commands`.
 
-este token você consegue adiquirir no site https://discord.com/developers/applications basta criar uma aplicação ir na sessão bot e reset token 
+## O que mudou na versão 2
 
-# Contribuição
-Se você encontrar algum problema ou tiver sugestões de melhoria, fique à vontade para abrir uma issue ou enviar um pull request para este repositório.
+A primeira versão procurava nomes de invocador em um site de terceiros. O League passou a usar Riot ID (`Nome#TAG`), então o bot agora consulta a própria Riot. "Parece livre" quer dizer que nenhuma conta usa o ID no momento; a Riot ainda pode recusar nomes reservados.
+
+## Testes
+
+```bash
+pip install pytest
+python -m pytest
+```
+
+Este projeto não é endossado pela Riot Games.
+
+## Créditos
+
+A primeira versão teve commits de nica e Julie Suzuya.
